@@ -1,8 +1,23 @@
 import requests
 import json
 import logging
+from importlib.metadata import PackageNotFoundError, version
 
 logger = logging.getLogger(__name__)
+
+
+def _user_agent():
+    # www.trainerroad.com sits behind Cloudflare, which blocks the default
+    # "python-requests/x.y" User-Agent with a 403 HTML page before the
+    # request ever reaches TrainerRoad (observed since 2026-12). Identify
+    # as withings-sync instead of spoofing a browser.
+    try:
+        pkg_version = version('withings-sync')
+    except PackageNotFoundError:
+        pkg_version = 'dev'
+    return ('withings-sync/{} '
+            '(+https://github.com/jaroslawhartman/withings-sync)'
+            .format(pkg_version))
 
 
 class TrainerRoad:
@@ -24,6 +39,8 @@ class TrainerRoad:
 
     def connect(self):
         self._session = requests.Session()
+        # Set on the session so login, profile and logout all send it.
+        self._session.headers['User-Agent'] = _user_agent()
 
         # TrainerRoad's web app is now a React SPA; the login page no longer
         # submits Username/Password as a form POST to /app/login (that route
