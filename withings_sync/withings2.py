@@ -120,7 +120,8 @@ class WithingsOAuth2:
             if os.path.exists(app_config_path):
                 log.info(f"Using app config from: {app_config_path}")
             else:
-                log.warning(f"App config not found at {app_config_path}, falling back to WITHINGS_APP env var or default")
+                # Expected for most users: the bundled default app config is used.
+                log.info(f"App config not found at {app_config_path}, falling back to WITHINGS_APP env var or default")
                 app_config_path = os.environ.get("WITHINGS_APP", APP_CONFIG)
         else:
             app_config_path = os.environ.get("WITHINGS_APP", APP_CONFIG)
