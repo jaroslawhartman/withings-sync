@@ -386,7 +386,7 @@ Fit file uploaded to Garmin Connect
 
 ```
 usage: withings-sync [-h] [--version] [--garmin-username GARMIN_USERNAME] [--garmin-password GARMIN_PASSWORD] [--trainerroad-username TRAINERROAD_USERNAME] [--trainerroad-password TRAINERROAD_PASSWORD] [--fromdate DATE] [--todate DATE] [--to-fit] [--to-json]
-                     [--output BASENAME] [--no-upload] [--features BLOOD_PRESSURE [BLOOD_PRESSURE ...]] [--verbose | --silent] [--dump-raw] [--config-folder PATH]
+                     [--output BASENAME] [--no-upload] [--features BLOOD_PRESSURE [BLOOD_PRESSURE ...]] [--log-level LEVEL | --verbose | --silent] [--dump-raw] [--config-folder PATH]
 
 A tool for synchronisation of Withings (ex. Nokia Health Body) to Garmin Connect and Trainer Road or to provide a json string.
 
@@ -412,8 +412,10 @@ options:
   --no-upload           Won't upload to Garmin Connect or TrainerRoad.
   --features BLOOD_PRESSURE [BLOOD_PRESSURE ...]
                         Enable Features like BLOOD_PRESSURE.
-  --verbose, -v         Run verbosely.
-  --silent, -s          Run silently (suppress INFO messages).
+  --log-level LEVEL, -l LEVEL
+                        Log level, one of DEBUG, INFO, WARNING, ERROR, CRITICAL (default: INFO, or the LOG_LEVEL environment variable).
+  --verbose, -v         Run verbosely (same as --log-level DEBUG).
+  --silent, -s          Run silently, suppress INFO messages (same as --log-level WARNING).
   --dump-raw, -R        Dump the raw Withings API JSON for the selected date range to file. If --output is provided, the file will be BASENAME.withings_raw.json. Otherwise, a default filename with the date range will be used.
   --config-folder PATH, -c PATH
                         Path to config folder for session files (if not specified, uses legacy paths in home directory).
@@ -450,6 +452,15 @@ In the case of credentials being available via multiple means (e.g. [environment
 1. Read secrets file(s)
 2. Read environment variable(s), variables set explicitly take precedence over values from a `.env` file.
 3. Use command invocation argument(s)
+
+### 3.4 Log level
+
+The default log level is `INFO`. Choose another one with `--log-level` (`DEBUG`, `INFO`, `WARNING`, `ERROR` or
+`CRITICAL`, case-insensitive) or, e.g. in a Docker setup, with the `LOG_LEVEL` environment variable; the option
+takes precedence. `--verbose` and `--silent` remain as shortcuts for `DEBUG` and `WARNING`.
+
+A run that finds no new measurements is logged at `INFO`, not as an error, so a scheduled run with `WARNING`
+only reports actual problems. Passwords are masked in the `DEBUG` output of the command-line arguments.
 
 ## 4. Tips
 

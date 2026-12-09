@@ -46,7 +46,22 @@ TRAINERROAD_PASSWORD = load_variable(
 )
 
 
-def get_args():
+LOG_LEVELS = ("DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL")
+SECRET_ARGS = ("garmin_password", "trainerroad_password")
+
+
+def log_level_parser(level):
+    """Validate a log level name (case-insensitive)"""
+    name = level.strip().upper()
+    if name not in LOG_LEVELS:
+        raise argparse.ArgumentTypeError(
+            f"invalid log level {level!r} (from --log-level or LOG_LEVEL), "
+            f"choose from {', '.join(LOG_LEVELS)}"
+        )
+    return name
+
+
+def get_args(argv=None):
     """get command-line arguments"""
     parser = argparse.ArgumentParser(
         description=(
@@ -151,8 +166,28 @@ def get_args():
     )
 
     log_level_group = parser.add_mutually_exclusive_group()
-    log_level_group.add_argument("--verbose", "-v", action="store_true", help="Run verbosely.")
-    log_level_group.add_argument("--silent", "-s", action="store_true", help="Run silently (suppress INFO messages).")
+    log_level_group.add_argument(
+        "--log-level",
+        "-l",
+        type=log_level_parser,
+        # argparse runs string defaults through `type`, so an invalid
+        # LOG_LEVEL environment variable is reported like an invalid option.
+        default=os.environ.get("LOG_LEVEL"),
+        metavar="LEVEL",
+        help=(
+            f"Log level, one of {', '.join(LOG_LEVELS)} (default: INFO, "
+            "or the LOG_LEVEL environment variable)."
+        ),
+    )
+    log_level_group.add_argument(
+        "--verbose", "-v", action="store_true", help="Run verbosely (same as --log-level DEBUG)."
+    )
+    log_level_group.add_argument(
+        "--silent",
+        "-s",
+        action="store_true",
+        help="Run silently, suppress INFO messages (same as --log-level WARNING).",
+    )
 
     parser.add_argument(
         "--dump-raw",
@@ -173,7 +208,24 @@ def get_args():
         help="Path to config folder for session files (if not specified, uses legacy paths in home directory)",
     )
 
-    return parser.parse_args()
+    return parser.parse_args(argv)
+
+
+def resolve_log_level(args):
+    """Return the numeric log level selected by the command-line arguments"""
+    if args.verbose:
+        return logging.DEBUG
+    if args.silent:
+        return logging.WARNING
+    return getattr(logging, args.log_level or "INFO")
+
+
+def redacted_args(args):
+    """Return the arguments as a dict with credentials masked, safe to log"""
+    return {
+        key: "********" if key in SECRET_ARGS and value else value
+        for key, value in vars(args).items()
+    }
 
 
 def sync_garmin(fit_file, garmin=None, config_folder=None):
@@ -436,7 +488,7 @@ def prepare_syncdata(height, groups):
             logging.debug("last_dt: %s last_weight: %s", last_date_time, last_weight)
 
     if last_measurement_type is None:
-        logging.error("Invalid or no data detected")
+        logging.warning("Invalid or no data detected")
 
     return last_measurement_type, last_date_time, syncdata
 
@@ -537,7 +589,9 @@ def sync():
 
     # Only upload if there are measurement returned
     if groups is None or len(groups) == 0:
-        logging.error("No measurements to upload for date or period specified")
+        # Routine when run on a schedule and nothing was measured since the
+        # last sync, so not an error (the exit code is 0 as well).
+        logging.info("No measurements to upload for date or period specified")
         return -1
 
     last_measurement_type, last_date_time, syncdata = prepare_syncdata(height, groups)
@@ -621,20 +675,13 @@ ARGS = get_args()
 
 def main():
     """Main"""
-    if ARGS.verbose:
-        log_level = logging.DEBUG
-    elif ARGS.silent:
-        log_level = logging.WARNING
-    else:
-        log_level = logging.INFO
-
     logging.basicConfig(
-        level=log_level,
+        level=resolve_log_level(ARGS),
         format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
         stream=sys.stdout,
     )
     logging.debug("withings-sync script version %s", version("withings-sync"))
-    logging.debug("Script invoked with the following arguments: %s", ARGS)
+    logging.debug("Script invoked with the following arguments: %s", redacted_args(ARGS))
 
     if sys.version_info < (3, 11):
         print("Sorry, requires at least Python3.11.")
