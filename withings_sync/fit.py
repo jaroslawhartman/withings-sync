@@ -51,7 +51,7 @@ class FitBaseType(object):
     def pack(basetype, value):
         """function to avoid DeprecationWarning"""
         if basetype['#'] in (1, 2, 3, 4, 5, 6, 10, 11, 12):
-            value = int(value)
+            value = round(value)
         fmt = FitBaseType.get_format(basetype)
         return pack(fmt, value)
 
